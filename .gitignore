@@ -1,0 +1,45 @@
+# Environment variables
+**/.env
+**/.env.local
+**/.env.*.local
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+
+# OS-specific
+.DS_Store
+Thumbs.db
+
+# Python (Backend)
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+**/venv/
+**/env/
+**/.venv/
+**/dist/
+**/build/
+**/*.egg-info/
+
+# Flutter/Dart (Frontend)
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/build/
+**/coverage/
+**/*.log
+**/ios/Flutter/.last_build_id
+
+# Android specific
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/

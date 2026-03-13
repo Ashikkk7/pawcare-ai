@@ -1,0 +1,252 @@
+# 🐾 PawCare AI — Complete Codebase Analysis
+
+## What is PawCare?
+
+**PawCare AI** is a **Pet Daycare Management System** — a full-stack app where pet owners can register, manage their pet profiles, and book daycare services. It has **role-based access control** (RBAC) with three roles: **User**, **Staff**, and **Owner**, each with different dashboards and permissions.
+
+---
+
+## 🏗️ Architecture Overview
+
+```mermaid
+graph LR
+    A["Flutter Frontend<br/>(Dart / Mobile App)"] -->|HTTP REST API| B["Flask Backend<br/>(Python)"]
+    B -->|SQL Queries| C["PostgreSQL Database<br/>(pawcare_ai)"]
+```
+
+| Layer | Technology | Location |
+|-------|-----------|----------|
+| Frontend | Flutter (Dart) | `pawcare_frontend/` |
+| Backend | Flask (Python) | `pawcare_backend/` |
+| Database | PostgreSQL | `pawcare_ai` database |
+| Communication | REST API (JSON over HTTP) | Port `5000` |
+
+---
+
+## 📁 Project Structure
+
+```
+d:\pawcare\
+├── pawcare_backend/
+│   ├── app.py              ← Main Flask API server (327 lines, 16 routes)
+│   └── db_update.py        ← One-time migration script (adds 'role' column)
+│
+└── pawcare_frontend/
+    ├── pubspec.yaml         ← Flutter dependencies (http package)
+    └── lib/
+        ├── main.dart        ← App entry point → launches LoginScreen
+        ├── models/
+        │   └── user.dart    ← Empty (unused model file)
+        ├── services/
+        │   └── auth_service.dart  ← HTTP calls to backend (login + register)
+        ├── utils/
+        │   └── constants.dart     ← Base URL: http://10.0.2.2:5000
+        └── screens/
+            ├── login_screen.dart   ← Login UI with email/password
+            ├── signup_screen.dart  ← Signup UI with validation
+            └── dashboards/
+                ├── user_dashboard.dart   ← 6-card grid dashboard for users
+                ├── staff_dashboard.dart  ← Simple list dashboard for staff
+                └── owner_dashboard.dart  ← Admin dashboard for owners
+```
+
+---
+
+## 🔧 Backend Deep Dive — [app.py](file:///d:/pawcare/pawcare_backend/app.py)
+
+### Database Tables (inferred from SQL queries)
+
+| Table | Columns |
+|-------|---------|
+| `users` | `user_id`, `name`, `email`, `password`, `status`, [role](file:///d:/pawcare/pawcare_backend/app.py#86-120) |
+| [pets](file:///d:/pawcare/pawcare_backend/app.py#144-165) | `pet_id`, `name`, `age`, `breed`, `size`, `behavior`, `user_id` |
+| [bookings](file:///d:/pawcare/pawcare_backend/app.py#210-243) | `booking_id`, `pet_id`, `booking_date`, `duration`, `service_type`, `status` |
+
+### All 16 API Routes
+
+| # | Method | Route | Purpose |
+|---|--------|-------|---------|
+| 1 | GET | `/` | Health check — returns "HOME ROUTE WORKS" |
+| 2 | GET | `/ping` | Ping test |
+| 3 | GET | `/check_columns` | Debug — lists columns of `users` table |
+| 4 | POST | `/add_user` | **Signup** — creates user with hashed password |
+| 5 | PUT | `/update_user/<id>` | Update user name and password |
+| 6 | PUT | `/deactivate_user/<id>` | Soft-delete — sets status to "Inactive" |
+| 7 | PUT | `/set_user_role` | **RBAC** — only owners can change user roles |
+| 8 | POST | `/add_pet` | Create a pet profile linked to a user |
+| 9 | GET | `/view_pets/<user_id>` | Get all pets for a specific user |
+| 10 | PUT | `/update_pet/<pet_id>` | Update an existing pet profile |
+| 11 | POST | `/book_daycare` | Create a new daycare booking |
+| 12 | GET | `/view_bookings/<user_id>` | Get bookings for a user (via pet join) |
+| 13 | PUT | `/cancel_booking/<id>` | Cancel a booking (sets status to "Cancelled") |
+| 14 | POST | `/login` | **Login** — validates email/password, returns user + role |
+| 15 | GET | `/view_all_bookings/<user_id>` | **Admin** — view ALL bookings (owner/staff only) |
+| 16 | — | [db_update.py](file:///d:/pawcare/pawcare_backend/db_update.py) | Migration script — adds [role](file:///d:/pawcare/pawcare_backend/app.py#86-120) column to users |
+
+### Key Design Decisions
+- Passwords are **hashed** using `werkzeug.security` (bcrypt-based)
+- RBAC is simple: roles are [user](file:///d:/pawcare/pawcare_backend/app.py#36-52) (default), `staff`, `owner`
+- Users are **soft-deleted** (status = "Inactive") rather than hard-deleted
+- A **single global** `conn` and `cursor` are used (⚠️ not production-safe)
+
+---
+
+## 📱 Frontend Deep Dive
+
+### App Flow
+
+```mermaid
+graph TD
+    A["main.dart<br/>PawCareApp"] --> B["LoginScreen"]
+    B -->|"Valid login"| C{"Role?"}
+    C -->|"user"| D["UserDashboard"]
+    C -->|"staff"| E["StaffDashboard"]
+    C -->|"owner"| F["OwnerDashboard"]
+    B -->|"New user?"| G["SignupScreen"]
+    G -->|"Success"| B
+```
+
+### Key Files
+
+| File | Purpose |
+|------|---------|
+| [main.dart](file:///d:/pawcare/pawcare_frontend/lib/main.dart) | Entry point — runs `MaterialApp` with [LoginScreen](file:///d:/pawcare/pawcare_frontend/lib/screens/login_screen.dart#10-16) as home |
+| [auth_service.dart](file:///d:/pawcare/pawcare_frontend/lib/services/auth_service.dart) | HTTP service — [login()](file:///d:/pawcare/pawcare_frontend/lib/services/auth_service.dart#6-30) and [register()](file:///d:/pawcare/pawcare_frontend/lib/services/auth_service.dart#31-56) methods |
+| [constants.dart](file:///d:/pawcare/pawcare_frontend/lib/utils/constants.dart) | Stores base URL: `http://10.0.2.2:5000` |
+| [login_screen.dart](file:///d:/pawcare/pawcare_frontend/lib/screens/login_screen.dart) | Login UI — validates Gmail, calls `AuthService.login()`, navigates by role |
+| [signup_screen.dart](file:///d:/pawcare/pawcare_frontend/lib/screens/signup_screen.dart) | Signup UI — validates name/email/password/confirm, calls `AuthService.register()` |
+| [user_dashboard.dart](file:///d:/pawcare/pawcare_frontend/lib/screens/dashboards/user_dashboard.dart) | 6-card grid: Pet Profile, Book Daycare, Monitor Activity, Recommendations, Pet Supermarket, Care Services |
+| [staff_dashboard.dart](file:///d:/pawcare/pawcare_frontend/lib/screens/dashboards/staff_dashboard.dart) | 3 tiles: View All Bookings, Manage Pets, Update Booking Status |
+| [owner_dashboard.dart](file:///d:/pawcare/pawcare_frontend/lib/screens/dashboards/owner_dashboard.dart) | 3 tiles: Manage Users, View All Bookings, Assign Roles |
+
+---
+
+## 🔌 Frontend ↔ Backend Connection
+
+### Current Status: ⚠️ Partially Connected
+
+The frontend **does** have code to call the backend, but the connection requires both services running simultaneously.
+
+### The Connection Mechanism
+
+The frontend connects to the backend via the `baseUrl` in [constants.dart](file:///d:/pawcare/pawcare_frontend/lib/utils/constants.dart):
+
+```dart
+class AppConstants {
+  static const String baseUrl = 'http://10.0.2.2:5000';
+}
+```
+
+> [!IMPORTANT]
+> **`10.0.2.2`** is the Android Emulator's way of reaching `localhost` on your host machine. If you're running on a **physical device** or **Windows desktop**, you need to change this to your machine's actual local IP address (e.g., `http://192.168.x.x:5000`).
+
+### What's Currently Wired Up
+
+| Feature | Frontend | Backend | Connected? |
+|---------|----------|---------|------------|
+| Login | ✅ [LoginScreen](file:///d:/pawcare/pawcare_frontend/lib/screens/login_screen.dart#10-16) calls `AuthService.login()` | ✅ `/login` route | ✅ **Yes** |
+| Signup | ✅ [SignupScreen](file:///d:/pawcare/pawcare_frontend/lib/screens/signup_screen.dart#5-11) calls `AuthService.register()` | ✅ `/add_user` route | ✅ **Yes** |
+| Pet Profile | ❌ Dashboard card exists but no `onTap` | ✅ `/add_pet`, `/view_pets`, `/update_pet` | ❌ **No** |
+| Book Daycare | ❌ Dashboard card exists but no `onTap` | ✅ `/book_daycare`, `/view_bookings` | ❌ **No** |
+| Cancel Booking | ❌ No UI | ✅ `/cancel_booking` | ❌ **No** |
+| View All Bookings | ❌ Staff/Owner tiles exist but no `onTap` | ✅ `/view_all_bookings` | ❌ **No** |
+| Assign Roles | ❌ Owner tile exists but no `onTap` | ✅ `/set_user_role` | ❌ **No** |
+| Monitor Activity | ❌ Card exists, no backend | ❌ No route | ❌ **No** |
+| Recommendations | ❌ Card exists, no backend | ❌ No route | ❌ **No** |
+| Pet Supermarket | ❌ Card exists, no backend | ❌ No route | ❌ **No** |
+| Care Services | ❌ Card exists, no backend | ❌ No route | ❌ **No** |
+
+---
+
+## 🚀 How to Run the Project
+
+### Step 1: Set Up PostgreSQL Database
+
+```sql
+-- Create the database
+CREATE DATABASE pawcare_ai;
+
+-- Connect to it, then create tables:
+CREATE TABLE users (
+    user_id SERIAL PRIMARY KEY,
+    name VARCHAR(100),
+    email VARCHAR(100) UNIQUE,
+    password TEXT,
+    status VARCHAR(20) DEFAULT 'Active',
+    role VARCHAR(20) DEFAULT 'user'
+);
+
+CREATE TABLE pets (
+    pet_id SERIAL PRIMARY KEY,
+    name VARCHAR(100),
+    age INTEGER,
+    breed VARCHAR(100),
+    size VARCHAR(50),
+    behavior TEXT,
+    user_id INTEGER REFERENCES users(user_id)
+);
+
+CREATE TABLE bookings (
+    booking_id SERIAL PRIMARY KEY,
+    pet_id INTEGER REFERENCES pets(pet_id),
+    booking_date DATE,
+    duration VARCHAR(50),
+    service_type VARCHAR(100),
+    status VARCHAR(20) DEFAULT 'Booked'
+);
+```
+
+### Step 2: Start the Backend
+
+```bash
+cd d:\pawcare\pawcare_backend
+
+# Install dependencies (first time only)
+pip install flask psycopg2 werkzeug
+
+# Run the server
+python app.py
+```
+The server starts on **http://localhost:5000**. You should see `>>> ACTIVE app.py IS RUNNING <<<`.
+
+### Step 3: Update the Base URL (if needed)
+
+Edit [constants.dart](file:///d:/pawcare/pawcare_frontend/lib/utils/constants.dart):
+
+| Running on | Base URL to use |
+|------------|----------------|
+| Android Emulator | `http://10.0.2.2:5000` (current — keep as is) |
+| Physical Android Device | `http://<your-pc-ip>:5000` (e.g., `http://192.168.1.5:5000`) |
+| Windows Desktop | `http://localhost:5000` |
+| iOS Simulator | `http://localhost:5000` |
+| Web (Chrome) | `http://localhost:5000` |
+
+> [!TIP]
+> Find your PC's IP by running `ipconfig` in your terminal and looking for `IPv4 Address` under your Wi-Fi adapter.
+
+### Step 4: Run the Flutter Frontend
+
+```bash
+cd d:\pawcare\pawcare_frontend
+
+# Get dependencies (first time only)
+flutter pub get
+
+# Run on your target device
+flutter run                  # auto-detects device
+flutter run -d chrome        # run on Chrome (web)
+flutter run -d windows       # run on Windows desktop
+flutter run -d emulator      # run on Android emulator
+```
+
+---
+
+## ⚠️ Known Issues & Gaps
+
+1. **[user.dart](file:///d:/pawcare/pawcare_frontend/lib/models/user.dart) model is empty** — no User model class exists
+2. **Dashboard cards have no `onTap` handlers** — clicking them does nothing
+3. **No CORS headers on backend** — web builds will fail (need `flask-cors`)
+4. **Single database connection** — will crash under concurrent requests
+5. **No error handling for duplicate emails** on signup
+6. **Staff/Owner dashboards are basic** — just placeholder tiles
+7. **No token-based auth** — user session is just passed as a Map in memory
