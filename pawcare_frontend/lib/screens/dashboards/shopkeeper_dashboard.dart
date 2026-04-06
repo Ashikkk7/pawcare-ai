@@ -101,7 +101,7 @@ class _ShopkeeperDashboardState extends State<ShopkeeperDashboard> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF7C3AED).withOpacity(0.3),
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.3),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -123,7 +123,7 @@ class _ShopkeeperDashboardState extends State<ShopkeeperDashboard> {
                       "Manage your marketplace and inventory",
                       style: GoogleFonts.manrope(
                         fontSize: 13,
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                       ),
                     ),
                   ],
@@ -175,7 +175,7 @@ class _ShopkeeperDashboardState extends State<ShopkeeperDashboard> {
                       icon: Icons.attach_money_rounded,
                       label: "Revenue",
                       value:
-                          "\$${(stats['total_revenue'] ?? 0).toStringAsFixed(0)}",
+                          "\u20B9${(stats['total_revenue'] ?? 0).toStringAsFixed(0)}",
                       color: AppTheme.purpleTint,
                       iconColor: const Color(0xFF6A1B9A),
                     ),
@@ -279,7 +279,7 @@ class _ShopkeeperDashboardState extends State<ShopkeeperDashboard> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: color.withOpacity(0.4),
+            color: color.withValues(alpha: 0.4),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -332,7 +332,7 @@ class _ShopkeeperDashboardState extends State<ShopkeeperDashboard> {
               borderRadius: BorderRadius.circular(14),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
+                  color: Colors.black.withValues(alpha: 0.03),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -343,7 +343,7 @@ class _ShopkeeperDashboardState extends State<ShopkeeperDashboard> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
+                    color: color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, color: color, size: 22),

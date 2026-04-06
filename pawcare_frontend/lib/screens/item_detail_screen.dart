@@ -247,7 +247,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                                   ),
                                 ),
                                 Text(
-                                  "\$${(item!['price'] as num).toStringAsFixed(2)}",
+                                  "\u20B9${(item!['price'] as num).toStringAsFixed(2)}",
                                   style: GoogleFonts.manrope(
                                     fontSize: 24,
                                     fontWeight: FontWeight.w800,
@@ -266,7 +266,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: AppTheme.primary.withOpacity(0.1),
+                                    color: AppTheme.primary.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -284,8 +284,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                                       horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: (item!['stock'] ?? 0) > 0
-                                        ? AppTheme.success.withOpacity(0.1)
-                                        : AppTheme.error.withOpacity(0.1),
+                                        ? AppTheme.success.withValues(alpha: 0.1)
+                                        : AppTheme.error.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
@@ -379,7 +379,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                                       ? "Out of Stock"
                                       : isAddingToCart
                                           ? "Adding..."
-                                          : "Add to Cart · \$${((item!['price'] as num) * quantity).toStringAsFixed(2)}",
+                                          : "Add to Cart \u00B7 \u20B9${((item!['price'] as num) * quantity).toStringAsFixed(2)}",
                                   style: AppTheme.buttonText,
                                 ),
                                 style: AppTheme.primaryButton,

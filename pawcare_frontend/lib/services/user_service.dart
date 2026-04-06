@@ -32,4 +32,17 @@ class UserService {
       throw Exception('Failed to update user role');
     }
   }
+
+  /// Get owner dashboard stats
+  static Future<Map<String, dynamic>> getOwnerStats(int userId) async {
+    final url = Uri.parse('${AppConstants.baseUrl}/owner_stats/$userId');
+    final response = await http.get(url);
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Failed to load owner stats');
+    }
+  }
 }
+

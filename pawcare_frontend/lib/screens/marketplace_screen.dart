@@ -197,7 +197,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                 const SizedBox(width: 8),
                 Container(
                   decoration: BoxDecoration(
-                    color: AppTheme.primary.withOpacity(0.1),
+                    color: AppTheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: PopupMenuButton<String>(
@@ -333,7 +333,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 10,
               offset: const Offset(0, 3),
             ),
@@ -396,7 +396,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "\$${item['price']?.toStringAsFixed(2) ?? '0.00'}",
+                        "\u20B9${item['price']?.toStringAsFixed(2) ?? '0.00'}",
                         style: GoogleFonts.manrope(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
@@ -441,7 +441,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: AppTheme.primary.withOpacity(0.1),
+                            color: AppTheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Icon(Icons.add_shopping_cart,

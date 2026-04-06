@@ -3,3 +3,5 @@ flask-cors
 psycopg2-binary
 werkzeug
 python-dotenv
+google-generativeai
+Pillow

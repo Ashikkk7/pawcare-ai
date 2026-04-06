@@ -7,11 +7,63 @@ import '../pet_profile_screen.dart';
 import '../booking_screen.dart';
 import '../care_services_screen.dart';
 import '../recommendations_screen.dart';
+import '../pet_mood_screen.dart';
+import '../order_history_screen.dart';
+import '../profile_screen.dart';
+import '../report_screen.dart';
 
-class UserDashboard extends StatelessWidget {
+class UserDashboard extends StatefulWidget {
   final Map<String, dynamic> user;
 
   const UserDashboard({super.key, required this.user});
+
+  @override
+  State<UserDashboard> createState() => _UserDashboardState();
+}
+
+class _UserDashboardState extends State<UserDashboard> {
+  final int _currentNavIndex = 0;
+
+  void _onNavTapped(int index) {
+    if (index == _currentNavIndex) return;
+
+    switch (index) {
+      case 0:
+        // Already on home
+        break;
+      case 1:
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => MarketplaceScreen(user: widget.user),
+          ),
+        );
+        break;
+      case 2:
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PetProfileScreen(user: widget.user),
+          ),
+        );
+        break;
+      case 3:
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProfileScreen(user: widget.user),
+          ),
+        );
+        break;
+    }
+  }
+
+  String _getGreeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return "Good Morning";
+    if (hour < 17) return "Good Afternoon";
+    return "Good Evening";
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +92,7 @@ class UserDashboard extends StatelessWidget {
             icon: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: AppTheme.error.withOpacity(0.1),
+                color: AppTheme.error.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: const Icon(Icons.logout_rounded,
@@ -73,7 +125,7 @@ class UserDashboard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Good Morning, ${user['name']} 👋",
+                  "${_getGreeting()}, ${widget.user['name']} 👋",
                   style: GoogleFonts.manrope(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -85,7 +137,7 @@ class UserDashboard extends StatelessWidget {
                   "We hope you and your pet have a paw‑some day!",
                   style: GoogleFonts.manrope(
                     fontSize: 13,
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
                   ),
                 ),
               ],
@@ -123,7 +175,7 @@ class UserDashboard extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => PetProfileScreen(user: user),
+                          builder: (_) => PetProfileScreen(user: widget.user),
                         ),
                       );
                     },
@@ -139,7 +191,7 @@ class UserDashboard extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => BookingScreen(user: user),
+                          builder: (_) => BookingScreen(user: widget.user),
                         ),
                       );
                     },
@@ -151,7 +203,14 @@ class UserDashboard extends StatelessWidget {
                     subtitle: "Health & activity",
                     color: AppTheme.orangeTint,
                     iconColor: const Color(0xFFE65100),
-                    onTap: () {},
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PetMoodScreen(user: widget.user),
+                        ),
+                      );
+                    },
                   ),
                   _dashboardCard(
                     context,
@@ -164,7 +223,8 @@ class UserDashboard extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => RecommendationsScreen(user: user),
+                          builder: (_) =>
+                              RecommendationsScreen(user: widget.user),
                         ),
                       );
                     },
@@ -180,7 +240,8 @@ class UserDashboard extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => MarketplaceScreen(user: user),
+                          builder: (_) =>
+                              MarketplaceScreen(user: widget.user),
                         ),
                       );
                     },
@@ -196,7 +257,57 @@ class UserDashboard extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => CareServicesScreen(user: user),
+                          builder: (_) =>
+                              CareServicesScreen(user: widget.user),
+                        ),
+                      );
+                    },
+                  ),
+                  _dashboardCard(
+                    context,
+                    icon: Icons.receipt_long_rounded,
+                    title: "My Orders",
+                    subtitle: "Purchase history",
+                    color: const Color(0xFFFFF8E1),
+                    iconColor: const Color(0xFFF57F17),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              OrderHistoryScreen(user: widget.user),
+                        ),
+                      );
+                    },
+                  ),
+                  _dashboardCard(
+                    context,
+                    icon: Icons.person_rounded,
+                    title: "Profile",
+                    subtitle: "Account settings",
+                    color: const Color(0xFFE8EAF6),
+                    iconColor: const Color(0xFF3949AB),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ProfileScreen(user: widget.user),
+                        ),
+                      );
+                    },
+                  ),
+                  _dashboardCard(
+                    context,
+                    icon: Icons.report_problem_rounded,
+                    title: "Report",
+                    subtitle: "Help & support",
+                    color: const Color(0xFFFFEBEE),
+                    iconColor: const Color(0xFFEF4444),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => ReportScreen(user: widget.user),
                         ),
                       );
                     },
@@ -212,29 +323,34 @@ class UserDashboard extends StatelessWidget {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withValues(alpha: 0.05),
               blurRadius: 10,
               offset: const Offset(0, -2),
             ),
           ],
         ),
         child: BottomNavigationBar(
-          currentIndex: 0,
+          currentIndex: _currentNavIndex,
+          onTap: _onNavTapped,
           selectedItemColor: AppTheme.primary,
           unselectedItemColor: AppTheme.textLight,
           type: BottomNavigationBarType.fixed,
           backgroundColor: Colors.white,
           elevation: 0,
-          showSelectedLabels: false,
-          showUnselectedLabels: false,
+          selectedLabelStyle: GoogleFonts.manrope(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: GoogleFonts.manrope(fontSize: 11),
           items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: ""),
             BottomNavigationBarItem(
-                icon: Icon(Icons.search_rounded), label: ""),
+                icon: Icon(Icons.home_rounded), label: "Home"),
             BottomNavigationBarItem(
-                icon: Icon(Icons.notifications_rounded), label: ""),
+                icon: Icon(Icons.shopping_bag_rounded), label: "Shop"),
             BottomNavigationBarItem(
-                icon: Icon(Icons.settings_rounded), label: ""),
+                icon: Icon(Icons.pets_rounded), label: "My Pets"),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.person_rounded), label: "Profile"),
           ],
         ),
       ),
@@ -259,7 +375,7 @@ class UserDashboard extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
             BoxShadow(
-              color: color.withOpacity(0.4),
+              color: color.withValues(alpha: 0.4),
               blurRadius: 8,
               offset: const Offset(0, 3),
             ),
@@ -272,7 +388,7 @@ class UserDashboard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.7),
+                color: Colors.white.withValues(alpha: 0.7),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, size: 26, color: iconColor),

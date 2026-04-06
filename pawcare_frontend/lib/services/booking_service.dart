@@ -81,4 +81,16 @@ class BookingService {
       throw Exception('Failed to load stats');
     }
   }
+
+  /// Get booking stats (staff/owner admin dashboard)
+  static Future<Map<String, dynamic>> getBookingStats(int userId) async {
+    final url = Uri.parse('${AppConstants.baseUrl}/booking_stats/$userId');
+    final response = await http.get(url);
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    } else {
+      throw Exception('Failed to load booking stats');
+    }
+  }
 }

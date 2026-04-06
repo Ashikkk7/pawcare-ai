@@ -16,46 +16,127 @@ class RecommendationsScreen extends StatefulWidget {
   State<RecommendationsScreen> createState() => _RecommendationsScreenState();
 }
 
-class _RecommendationsScreenState extends State<RecommendationsScreen>
-    with SingleTickerProviderStateMixin {
+class _RecommendationsScreenState extends State<RecommendationsScreen> {
   List<Map<String, dynamic>> petRecommendations = [];
+  List<Map<String, dynamic>> districtDaycares = [];
   bool isLoading = true;
-  TabController? _tabController;
+  bool isLoadingDistrict = false;
+  int _selectedPetIndex = 0;
+
+  // Kerala districts
+  List<String> _districts = [];
+  String? _selectedDistrict;
 
   @override
   void initState() {
     super.initState();
+    _loadDistricts();
     _loadRecommendations();
+  }
+
+  Future<void> _loadDistricts() async {
+    try {
+      final url = Uri.parse('${AppConstants.baseUrl}/kerala_districts');
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        setState(() {
+          _districts = List<String>.from(jsonDecode(response.body));
+        });
+      }
+    } catch (_) {
+      // Fallback districts
+      setState(() {
+        _districts = [
+          "Thiruvananthapuram", "Kollam", "Pathanamthitta", "Alappuzha",
+          "Kottayam", "Idukki", "Ernakulam", "Thrissur",
+          "Palakkad", "Malappuram", "Kozhikode", "Wayanad",
+          "Kannur", "Kasaragod"
+        ];
+      });
+    }
   }
 
   Future<void> _loadRecommendations() async {
     setState(() => isLoading = true);
     try {
-      final url = Uri.parse(
-          '${AppConstants.baseUrl}/recommendations/${widget.user['user_id']}');
+      String urlStr =
+          '${AppConstants.baseUrl}/recommendations/${widget.user['user_id']}';
+      if (_selectedDistrict != null && _selectedDistrict!.isNotEmpty) {
+        urlStr += '?district=$_selectedDistrict';
+      }
+      final url = Uri.parse(urlStr);
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
-        final data = List<Map<String, dynamic>>.from(jsonDecode(response.body));
+        final decoded = jsonDecode(response.body) as List?;
+        final data = (decoded ?? [])
+            .where((e) => e != null)
+            .map((e) => (e as Map).cast<String, dynamic>())
+            .toList();
+
         setState(() {
           petRecommendations = data;
-          if (data.isNotEmpty) {
-            _tabController?.dispose();
-            _tabController = TabController(length: data.length, vsync: this);
+          // Keep selected index in bounds
+          if (_selectedPetIndex >= data.length) {
+            _selectedPetIndex = 0;
           }
           isLoading = false;
         });
       } else {
+        debugPrint('Recommendations API error: ${response.statusCode} ${response.body}');
         setState(() => isLoading = false);
       }
     } catch (e) {
+      debugPrint('Recommendations exception: $e');
       setState(() => isLoading = false);
     }
   }
 
+  Future<void> _loadDistrictDaycares() async {
+    if (_selectedDistrict == null) return;
+    setState(() => isLoadingDistrict = true);
+    try {
+      final url = Uri.parse(
+          '${AppConstants.baseUrl}/daycares_by_district?district=$_selectedDistrict');
+      final response = await http.get(url);
+      if (response.statusCode == 200) {
+        setState(() {
+          final decoded = jsonDecode(response.body) as List?;
+          districtDaycares = (decoded ?? [])
+              .where((e) => e != null)
+              .map((e) => (e as Map).cast<String, dynamic>())
+              .toList();
+          isLoadingDistrict = false;
+        });
+      } else {
+        setState(() => isLoadingDistrict = false);
+      }
+    } catch (_) {
+      setState(() => isLoadingDistrict = false);
+    }
+  }
+
+  void _onDistrictSelected(String? district) {
+    setState(() {
+      _selectedDistrict = district;
+      districtDaycares = [];
+    });
+    _loadRecommendations();
+    if (district != null) {
+      _loadDistrictDaycares();
+    }
+  }
+
+  void _clearDistrict() {
+    setState(() {
+      _selectedDistrict = null;
+      districtDaycares = [];
+    });
+    _loadRecommendations();
+  }
+
   @override
   void dispose() {
-    _tabController?.dispose();
     super.dispose();
   }
 
@@ -80,47 +161,13 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
             fontSize: 20,
           ),
         ),
-        bottom: _tabController != null && petRecommendations.length > 1
-            ? TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                labelColor: const Color(0xFF6A1B9A),
-                unselectedLabelColor: AppTheme.textSecondary,
-                indicatorColor: const Color(0xFF6A1B9A),
-                indicatorWeight: 3,
-                labelStyle: GoogleFonts.manrope(
-                    fontSize: 14, fontWeight: FontWeight.w700),
-                unselectedLabelStyle: GoogleFonts.manrope(
-                    fontSize: 14, fontWeight: FontWeight.w500),
-                tabs: petRecommendations.map((pr) {
-                  final pet = pr['pet'] as Map<String, dynamic>;
-                  return Tab(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.pets, size: 16),
-                        const SizedBox(width: 6),
-                        Text(pet['name'] ?? 'Pet'),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              )
-            : null,
       ),
       body: isLoading
           ? const Center(
               child: CircularProgressIndicator(color: Color(0xFF6A1B9A)))
           : petRecommendations.isEmpty
               ? _emptyState()
-              : petRecommendations.length == 1
-                  ? _buildPetPage(petRecommendations[0])
-                  : TabBarView(
-                      controller: _tabController,
-                      children: petRecommendations
-                          .map((pr) => _buildPetPage(pr))
-                          .toList(),
-                    ),
+              : _buildPetPage(petRecommendations[_selectedPetIndex]),
     );
   }
 
@@ -151,14 +198,163 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
     );
   }
 
+  // ── Kerala District Selector ──
+  Widget _districtSelector() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFF3E5F5), Color(0xFFEDE7F6)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.purple.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.location_on_rounded,
+                  color: Color(0xFF6A1B9A), size: 20),
+              const SizedBox(width: 8),
+              Text(
+                "Select District in Kerala",
+                style: GoogleFonts.manrope(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF6A1B9A),
+                ),
+              ),
+              const Spacer(),
+              if (_selectedDistrict != null)
+                GestureDetector(
+                  onTap: _clearDistrict,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.close, size: 12, color: Colors.red),
+                        const SizedBox(width: 4),
+                        Text(
+                          "Clear",
+                          style: GoogleFonts.manrope(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.red,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // District dropdown
+          Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                  color: const Color(0xFF6A1B9A).withValues(alpha: 0.2)),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _selectedDistrict,
+                isExpanded: true,
+                hint: Text(
+                  "Choose a district...",
+                  style: GoogleFonts.manrope(
+                      fontSize: 13, color: AppTheme.textLight),
+                ),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded,
+                    color: Color(0xFF6A1B9A)),
+                style: GoogleFonts.manrope(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
+                items: _districts.map((d) {
+                  return DropdownMenuItem<String>(
+                    value: d,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.location_city_rounded,
+                            size: 16, color: Color(0xFF6A1B9A)),
+                        const SizedBox(width: 8),
+                        Text(d),
+                      ],
+                    ),
+                  );
+                }).toList(),
+                onChanged: _onDistrictSelected,
+              ),
+            ),
+          ),
+          // Active district label
+          if (_selectedDistrict != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF6A1B9A).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.check_circle_rounded,
+                      size: 14, color: Color(0xFF2E7D32)),
+                  const SizedBox(width: 6),
+                  Text(
+                    "Showing daycares in $_selectedDistrict",
+                    style: GoogleFonts.manrope(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF6A1B9A),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildPetPage(Map<String, dynamic> data) {
-    final pet = data['pet'] as Map<String, dynamic>;
-    final daycareRecs = (data['daycare_recommendations'] as List? ?? [])
-        .map((e) => Map<String, dynamic>.from(e))
+    final pet = (data['pet'] as Map?)?.cast<String, dynamic>() ?? {};
+    
+    final daycareList = data['daycare_recommendations'] as List? ?? [];
+    final daycareRecs = daycareList
+        .where((e) => e != null)
+        .map((e) => (e as Map).cast<String, dynamic>())
         .toList();
-    final careTips = (data['care_tips'] as List? ?? [])
-        .map((e) => Map<String, dynamic>.from(e))
+        
+    final tipsList = data['care_tips'] as List? ?? [];
+    final careTips = tipsList
+        .where((e) => e != null)
+        .map((e) => (e as Map).cast<String, dynamic>())
         .toList();
+
+    final behavior = (pet['behavior'] ?? '').toString().toLowerCase().trim();
 
     return RefreshIndicator(
       onRefresh: _loadRecommendations,
@@ -171,23 +367,190 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
           children: [
             // Pet summary card
             _petSummaryCard(pet, daycareRecs.length),
+            const SizedBox(height: 12),
 
-            const SizedBox(height: 24),
+            // Pet selector (when multiple pets exist)
+            if (petRecommendations.length > 1) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.swap_horiz_rounded, size: 16, color: Color(0xFF6A1B9A)),
+                        const SizedBox(width: 6),
+                        Text(
+                          "Switch Pet",
+                          style: GoogleFonts.manrope(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF6A1B9A),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: petRecommendations.asMap().entries.map((entry) {
+                          final idx = entry.key;
+                          final petData = (entry.value['pet'] as Map?)?.cast<String, dynamic>() ?? {};
+                          final isSelected = idx == _selectedPetIndex;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: GestureDetector(
+                              onTap: () {
+                                if (idx != _selectedPetIndex) {
+                                  setState(() => _selectedPetIndex = idx);
+                                }
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                decoration: BoxDecoration(
+                                  gradient: isSelected
+                                      ? const LinearGradient(
+                                          colors: [Color(0xFF6A1B9A), Color(0xFF8E24AA)],
+                                        )
+                                      : null,
+                                  color: isSelected ? null : const Color(0xFFF5F3FF),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? Colors.transparent
+                                        : const Color(0xFF6A1B9A).withValues(alpha: 0.2),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.pets,
+                                      size: 14,
+                                      color: isSelected ? Colors.white : const Color(0xFF6A1B9A),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      petData['name'] ?? 'Pet',
+                                      style: GoogleFonts.manrope(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: isSelected ? Colors.white : const Color(0xFF6A1B9A),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
 
-            // Recommended Daycares section
-            Text("🏠 Recommended Daycares", style: AppTheme.heading3),
+            // District selector
+            _districtSelector(),
+            const SizedBox(height: 20),
+
+            // District daycares section (horizontal scroll)
+            if (_selectedDistrict != null && districtDaycares.isNotEmpty) ...[
+              Row(
+                children: [
+                  Text("📍 Daycares in $_selectedDistrict",
+                      style: AppTheme.heading3),
+                  const Spacer(),
+                  Text(
+                    "${districtDaycares.length} found",
+                    style: GoogleFonts.manrope(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 160,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: districtDaycares.length,
+                  itemBuilder: (ctx, i) =>
+                      _districtDaycareCard(districtDaycares[i]),
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+
+            if (isLoadingDistrict)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                    child: CircularProgressIndicator(
+                        color: Color(0xFF6A1B9A), strokeWidth: 2)),
+              ),
+
+            // Recommended daycares (behavior-ranked)
+            Row(
+              children: [
+                Text("🏠 Best Daycares", style: AppTheme.heading3),
+                if (behavior.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF6A1B9A).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      "for ${_behaviorLabel(behavior)} pets",
+                      style: GoogleFonts.manrope(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF6A1B9A),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
             const SizedBox(height: 6),
             Text(
-              "Ranked by compatibility with ${pet['name'] ?? 'your pet'}",
+              _selectedDistrict != null
+                  ? "Best matches in $_selectedDistrict for ${pet['name'] ?? 'your pet'}"
+                  : "Ranked by compatibility with ${pet['name'] ?? 'your pet'}'s behavior",
               style: AppTheme.caption,
             ),
             const SizedBox(height: 12),
 
             if (daycareRecs.isEmpty)
-              _emptySection(Icons.location_off_rounded, "No matching daycares found")
+              _emptySection(
+                  Icons.location_off_rounded, "No matching daycares found")
             else
-              ...daycareRecs.asMap().entries.map((entry) =>
-                  _daycareCard(entry.key, entry.value)),
+              ...daycareRecs
+                  .take(10)
+                  .toList()
+                  .asMap()
+                  .entries
+                  .map((entry) => _daycareCard(entry.key, entry.value, pet)),
 
             const SizedBox(height: 24),
 
@@ -195,12 +558,149 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
             Text("💡 Care Tips for ${pet['name'] ?? 'Your Pet'}",
                 style: AppTheme.heading3),
             const SizedBox(height: 12),
-
             ...careTips.map((tip) => _careTipCard(tip)),
-
             const SizedBox(height: 20),
           ],
         ),
+      ),
+    );
+  }
+
+  String _behaviorLabel(String behavior) {
+    if (behavior.contains("anxious") ||
+        behavior.contains("nervous") ||
+        behavior.contains("shy")) {
+      return "anxious";
+    }
+    if (behavior.contains("aggressive") ||
+        behavior.contains("reactive")) {
+      return "reactive";
+    }
+    if (behavior.contains("energetic") ||
+        behavior.contains("active") ||
+        behavior.contains("playful")) {
+      return "energetic";
+    }
+    if (behavior.contains("calm") ||
+        behavior.contains("gentle") ||
+        behavior.contains("friendly")) {
+      return "calm";
+    }
+    return behavior;
+  }
+
+  Widget _districtDaycareCard(dynamic centerObj) {
+    if (centerObj == null || centerObj is! Map) return const SizedBox();
+    final center = (centerObj is Map) ? centerObj : {};
+    final rating = (center['rating'] is num) ? (center['rating'] as num).toDouble() : 4.0;
+    final price = (center['price_per_day'] is num) ? (center['price_per_day'] as num).toDouble() : 0.0;
+    final districtStr = (center['district']?.toString()) ?? '';
+
+    return Container(
+      width: 220,
+      margin: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: const Color(0xFF1565C0).withValues(alpha: 0.15), width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // District badge
+          if (districtStr.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1565C0).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.location_city_rounded,
+                      size: 12, color: Color(0xFF1565C0)),
+                  const SizedBox(width: 4),
+                  Text(
+                    districtStr,
+                    style: GoogleFonts.manrope(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF1565C0),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 10),
+          Text(
+            center['name']?.toString() ?? 'Unknown Daycare',
+            style: GoogleFonts.manrope(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textPrimary,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(Icons.location_on_outlined,
+                  size: 12, color: AppTheme.textSecondary),
+              const SizedBox(width: 3),
+              Expanded(
+                child: Text(
+                  center['location']?.toString() ?? '',
+                  style: GoogleFonts.manrope(
+                      fontSize: 10, color: AppTheme.textSecondary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Row(
+            children: [
+              ...List.generate(5, (i) {
+                return Icon(
+                  i < rating.round()
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  size: 14,
+                  color: const Color(0xFFFFB300),
+                );
+              }),
+              const SizedBox(width: 4),
+              Text(
+                rating.toStringAsFixed(1),
+                style: GoogleFonts.manrope(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary),
+              ),
+              const Spacer(),
+              Text(
+                "₹${price.toStringAsFixed(0)}/day",
+                style: GoogleFonts.manrope(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF6A1B9A),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -218,7 +718,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6A1B9A).withOpacity(0.3),
+            color: const Color(0xFF6A1B9A).withValues(alpha: 0.3),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -230,11 +730,11 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
+              color: Colors.white.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Icon(Icons.pets_rounded,
-                color: Colors.white, size: 30),
+            child:
+                const Icon(Icons.pets_rounded, color: Colors.white, size: 30),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -254,7 +754,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
                   _buildPetInfo(pet),
                   style: GoogleFonts.manrope(
                     fontSize: 12,
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
                   ),
                 ),
               ],
@@ -263,7 +763,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
+              color: Colors.white.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
@@ -280,7 +780,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
                   "matches",
                   style: GoogleFonts.manrope(
                     fontSize: 10,
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
                   ),
                 ),
               ],
@@ -291,13 +791,27 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
     );
   }
 
-  Widget _daycareCard(int index, Map<String, dynamic> rec) {
-    final center = Map<String, dynamic>.from(rec['center'] ?? {});
-    final matchScore = (rec['match_score'] as num? ?? 0).toInt();
-    final reasons = List<String>.from(rec['reasons'] ?? []);
-    final rating = (center['rating'] as num? ?? 4.0).toDouble();
-    final price = (center['price_per_day'] as num? ?? 0).toDouble();
-    final specializations = (center['specializations'] ?? '') as String;
+  Widget _daycareCard(
+      int index, dynamic recObj, dynamic petObj) {
+    if (recObj == null || recObj is! Map) return const SizedBox();
+    final Map rec = recObj;
+    final pet = (petObj is Map) ? petObj : {};
+    
+    final centerObj = rec['center'] ?? {};
+    final center = (centerObj is Map) ? centerObj : {};
+    
+    final matchScore = (rec['match_score'] is num) ? (rec['match_score'] as num).toInt() : 0;
+    
+    final reasonsRaw = rec['reasons'];
+    final reasons = (reasonsRaw is List) 
+        ? reasonsRaw.map((e) => e?.toString() ?? '').where((e) => e.isNotEmpty).toList()
+        : <String>[];
+        
+    final rating = (center['rating'] is num) ? (center['rating'] as num).toDouble() : 4.0;
+    final price = (center['price_per_day'] is num) ? (center['price_per_day'] as num).toDouble() : 0.0;
+    
+    final specializationsStr = center['specializations']?.toString() ?? '';
+    final districtStr = center['district']?.toString() ?? '';
 
     // Match color based on score
     Color matchColor;
@@ -322,17 +836,21 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
     if (index == 1) medal = "🥈";
     if (index == 2) medal = "🥉";
 
+    final behavior = (pet['behavior']?.toString() ?? '').toLowerCase().trim();
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: index == 0
-            ? Border.all(color: const Color(0xFF6A1B9A).withOpacity(0.3), width: 2)
+            ? Border.all(
+                color: const Color(0xFF6A1B9A).withValues(alpha: 0.3),
+                width: 2)
             : null,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -343,6 +861,36 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // "Best Match" badge for #1
+            if (index == 0 && behavior.isNotEmpty)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF6A1B9A), Color(0xFF9C27B0)],
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.star_rounded,
+                        size: 14, color: Colors.white),
+                    const SizedBox(width: 4),
+                    Text(
+                      "Best Match for ${_behaviorLabel(behavior)} pets",
+                      style: GoogleFonts.manrope(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
             // Header: Name + match badge
             Row(
               children: [
@@ -377,6 +925,27 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          // District badge
+                          if (districtStr.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1565C0)
+                                    .withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                districtStr,
+                                style: GoogleFonts.manrope(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w700,
+                                  color: const Color(0xFF1565C0),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -387,9 +956,10 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: matchColor.withOpacity(0.1),
+                    color: matchColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: matchColor.withOpacity(0.3)),
+                    border:
+                        Border.all(color: matchColor.withValues(alpha: 0.3)),
                   ),
                   child: Column(
                     children: [
@@ -434,7 +1004,6 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
             // Rating + Price row
             Row(
               children: [
-                // Stars
                 ...List.generate(5, (i) {
                   return Icon(
                     i < rating.round()
@@ -455,7 +1024,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
                 ),
                 const Spacer(),
                 Text(
-                  "\$${price.toStringAsFixed(0)}/day",
+                  "₹${price.toStringAsFixed(0)}/day",
                   style: GoogleFonts.manrope(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -468,11 +1037,11 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
             const SizedBox(height: 10),
 
             // Specialization tags
-            if (specializations.isNotEmpty)
+            if (specializationsStr.isNotEmpty)
               Wrap(
                 spacing: 6,
                 runSpacing: 4,
-                children: specializations.split(',').take(4).map((tag) {
+                children: specializationsStr.split(',').take(4).map((tag) {
                   return Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -498,7 +1067,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: matchColor.withOpacity(0.04),
+                  color: matchColor.withValues(alpha: 0.04),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
@@ -612,7 +1181,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 20),
@@ -638,7 +1207,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: priColor.withOpacity(0.1),
+                        color: priColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -679,7 +1248,7 @@ class _RecommendationsScreenState extends State<RecommendationsScreen>
             child: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.1),
+                color: color.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(Icons.arrow_forward_rounded, size: 16, color: color),

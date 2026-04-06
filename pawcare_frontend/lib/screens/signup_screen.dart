@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
 import '../utils/theme.dart';
@@ -14,6 +15,7 @@ class _SignupScreenState extends State<SignupScreen>
     with SingleTickerProviderStateMixin {
   final nameController = TextEditingController();
   final emailController = TextEditingController();
+  final phoneController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   bool isLoading = false;
@@ -39,6 +41,7 @@ class _SignupScreenState extends State<SignupScreen>
   void handleSignup() async {
     final name = nameController.text.trim();
     final email = emailController.text.trim();
+    final phone = phoneController.text.trim();
     final password = passwordController.text.trim();
     final confirmPassword = confirmPasswordController.text.trim();
 
@@ -46,8 +49,20 @@ class _SignupScreenState extends State<SignupScreen>
       _showError("Name cannot be empty");
       return;
     }
+    if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(name)) {
+      _showError("Name can only contain letters and spaces");
+      return;
+    }
+    if (name.length < 2) {
+      _showError("Name must be at least 2 characters");
+      return;
+    }
     if (email.isEmpty || !email.contains('@')) {
       _showError("Please enter a valid email address");
+      return;
+    }
+    if (phone.isNotEmpty && (phone.length != 10 || int.tryParse(phone) == null)) {
+      _showError("Mobile number must be exactly 10 digits");
       return;
     }
     if (password.length < 6) {
@@ -62,7 +77,7 @@ class _SignupScreenState extends State<SignupScreen>
     setState(() => isLoading = true);
 
     try {
-      await AuthService.register(name, email, password);
+      await AuthService.register(name, email, password, phone: phone.isNotEmpty ? phone : null);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -98,6 +113,7 @@ class _SignupScreenState extends State<SignupScreen>
   void dispose() {
     nameController.dispose();
     emailController.dispose();
+    phoneController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
     _animController.dispose();
@@ -124,7 +140,7 @@ class _SignupScreenState extends State<SignupScreen>
               height: 180,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.05),
+                color: Colors.white.withValues(alpha: 0.05),
               ),
             ),
           ),
@@ -136,7 +152,7 @@ class _SignupScreenState extends State<SignupScreen>
               height: 140,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.04),
+                color: Colors.white.withValues(alpha: 0.04),
               ),
             ),
           ),
@@ -187,6 +203,11 @@ class _SignupScreenState extends State<SignupScreen>
                       TextField(
                         controller: nameController,
                         style: GoogleFonts.manrope(fontSize: 14),
+                        textCapitalization: TextCapitalization.words,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+                          LengthLimitingTextInputFormatter(50),
+                        ],
                         decoration: AppTheme.inputDecoration(
                           hint: "Full Name",
                           icon: Icons.person_outline,
@@ -202,6 +223,25 @@ class _SignupScreenState extends State<SignupScreen>
                         decoration: AppTheme.inputDecoration(
                           hint: "Email address",
                           icon: Icons.email_outlined,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Phone number field
+                      TextField(
+                        controller: phoneController,
+                        keyboardType: TextInputType.phone,
+                        maxLength: 10,
+                        style: GoogleFonts.manrope(fontSize: 14),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(10),
+                        ],
+                        decoration: AppTheme.inputDecoration(
+                          hint: "Mobile Number (10 digits)",
+                          icon: Icons.phone_outlined,
+                        ).copyWith(
+                          counterText: '',
                         ),
                       ),
                       const SizedBox(height: 14),

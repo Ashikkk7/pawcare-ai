@@ -4,7 +4,9 @@ import '../../utils/theme.dart';
 import '../login_screen.dart';
 import '../marketplace_screen.dart';
 import '../booking_screen.dart';
+import '../manage_bookings_screen.dart';
 import '../pet_profile_screen.dart';
+import '../manage_care_services_screen.dart';
 import '../../services/booking_service.dart';
 
 class StaffDashboard extends StatefulWidget {
@@ -175,15 +177,28 @@ class _StaffDashboardState extends State<StaffDashboard> {
               ),
               _actionTile(
                 icon: Icons.check_circle_outline,
-                title: "Update Booking Status",
-                subtitle: "Mark bookings as complete",
+                title: "Manage Bookings",
+                subtitle: "View & manage all daycare bookings",
                 onTap: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => BookingScreen(user: widget.user),
+                      builder: (_) => ManageBookingsScreen(user: widget.user),
                     ),
                   ).then((_) => _loadStats());
+                },
+              ),
+              _actionTile(
+                icon: Icons.medical_services_rounded,
+                title: "Manage Care Services",
+                subtitle: "View & manage all care services",
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ManageCareServicesScreen(user: widget.user),
+                    ),
+                  );
                 },
               ),
             ],
@@ -207,7 +222,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: color.withOpacity(0.3),
+              color: color.withValues(alpha: 0.3),
               blurRadius: 6,
               offset: const Offset(0, 2),
             ),
@@ -260,7 +275,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
               borderRadius: BorderRadius.circular(14),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.03),
+                  color: Colors.black.withValues(alpha: 0.03),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -271,7 +286,7 @@ class _StaffDashboardState extends State<StaffDashboard> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppTheme.primary.withOpacity(0.1),
+                    color: AppTheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, color: AppTheme.primary, size: 22),

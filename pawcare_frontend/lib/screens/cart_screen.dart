@@ -69,7 +69,7 @@ class _CartScreenState extends State<CartScreen> {
               ],
             ),
             content: Text(
-              "Order #${result['order_id']} placed successfully.\nTotal: \$${(result['total'] as num).toStringAsFixed(2)}",
+              "Order #${result['order_id']} placed successfully.\nTotal: \u20B9${(result['total'] as num).toStringAsFixed(2)}",
               style: AppTheme.bodyText,
             ),
             actions: [
@@ -134,7 +134,7 @@ class _CartScreenState extends State<CartScreen> {
               margin: const EdgeInsets.only(right: 16),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppTheme.primary.withOpacity(0.1),
+                color: AppTheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Center(
@@ -179,7 +179,7 @@ class _CartScreenState extends State<CartScreen> {
                             top: Radius.circular(24)),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.06),
+                            color: Colors.black.withValues(alpha: 0.06),
                             blurRadius: 16,
                             offset: const Offset(0, -4),
                           ),
@@ -188,17 +188,17 @@ class _CartScreenState extends State<CartScreen> {
                       child: Column(
                         children: [
                           _summaryRow("Subtotal",
-                              "\$${(subtotal as num).toStringAsFixed(2)}"),
+                              "\u20B9${(subtotal as num).toStringAsFixed(2)}"),
                           const SizedBox(height: 8),
                           _summaryRow("Delivery Fee",
-                              "\$${(deliveryFee as num).toStringAsFixed(2)}"),
+                              "\u20B9${(deliveryFee as num).toStringAsFixed(2)}"),
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 12),
                             child: Divider(),
                           ),
                           _summaryRow(
                             "Total",
-                            "\$${(total as num).toStringAsFixed(2)}",
+                            "\u20B9${(total as num).toStringAsFixed(2)}",
                             isBold: true,
                           ),
                           const SizedBox(height: 16),
@@ -237,7 +237,7 @@ class _CartScreenState extends State<CartScreen> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: AppTheme.primary.withOpacity(0.08),
+              color: AppTheme.primary.withValues(alpha: 0.08),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.shopping_cart_outlined,
@@ -272,7 +272,7 @@ class _CartScreenState extends State<CartScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -321,7 +321,7 @@ class _CartScreenState extends State<CartScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  "\$${(item['price'] as num).toStringAsFixed(2)}",
+                  "\u20B9${(item['price'] as num).toStringAsFixed(2)}",
                   style: GoogleFonts.manrope(
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
@@ -362,7 +362,7 @@ class _CartScreenState extends State<CartScreen> {
             icon: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: AppTheme.error.withOpacity(0.1),
+                color: AppTheme.error.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: const Icon(Icons.delete_outline,

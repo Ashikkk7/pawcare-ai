@@ -73,7 +73,7 @@ class _ShopkeeperAnalyticsScreenState extends State<ShopkeeperAnalyticsScreen> {
                             icon: Icons.attach_money_rounded,
                             label: "Total Revenue",
                             value:
-                                "\$${(stats['total_revenue'] ?? 0).toStringAsFixed(2)}",
+                                "\u20B9${(stats['total_revenue'] ?? 0).toStringAsFixed(2)}",
                             color: const Color(0xFF2E7D32),
                             tint: AppTheme.greenTint,
                           ),
@@ -162,7 +162,7 @@ class _ShopkeeperAnalyticsScreenState extends State<ShopkeeperAnalyticsScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: AppTheme.error.withOpacity(0.1),
+                              color: AppTheme.error.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -208,7 +208,7 @@ class _ShopkeeperAnalyticsScreenState extends State<ShopkeeperAnalyticsScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: tint.withOpacity(0.5),
+            color: tint.withValues(alpha: 0.5),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -260,7 +260,7 @@ class _ShopkeeperAnalyticsScreenState extends State<ShopkeeperAnalyticsScreen> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
+              color: color.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -288,7 +288,7 @@ class _ShopkeeperAnalyticsScreenState extends State<ShopkeeperAnalyticsScreen> {
                   ),
                 ),
                 Text(
-                  "\$${(item['price'] ?? 0).toStringAsFixed(2)}",
+                  "\u20B9${(item['price'] ?? 0).toStringAsFixed(2)}",
                   style: AppTheme.caption,
                 ),
               ],
@@ -329,9 +329,9 @@ class _ShopkeeperAnalyticsScreenState extends State<ShopkeeperAnalyticsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -380,7 +380,7 @@ class _ShopkeeperAnalyticsScreenState extends State<ShopkeeperAnalyticsScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: (isOut ? AppTheme.error : AppTheme.warning).withOpacity(0.1),
+              color: (isOut ? AppTheme.error : AppTheme.warning).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
@@ -412,7 +412,7 @@ class _ShopkeeperAnalyticsScreenState extends State<ShopkeeperAnalyticsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: (isOut ? AppTheme.error : AppTheme.warning).withOpacity(0.1),
+              color: (isOut ? AppTheme.error : AppTheme.warning).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(

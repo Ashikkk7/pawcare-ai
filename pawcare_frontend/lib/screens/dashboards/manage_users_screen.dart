@@ -85,7 +85,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
                     child: Row(
                       children: [
                         CircleAvatar(
-                          backgroundColor: AppTheme.primary.withOpacity(0.1),
+                          backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
                           child: Text(u['name'][0].toUpperCase(),
                               style: const TextStyle(color: AppTheme.primary, fontWeight: FontWeight.bold)),
                         ),

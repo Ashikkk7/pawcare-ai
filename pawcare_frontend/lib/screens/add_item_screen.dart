@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/theme.dart';
 import '../services/marketplace_service.dart';
@@ -45,8 +46,26 @@ class _AddItemScreenState extends State<AddItemScreen> {
       _showError("Item name is required");
       return;
     }
+    if (nameController.text.trim().length < 2) {
+      _showError("Item name must be at least 2 characters");
+      return;
+    }
     if (priceController.text.trim().isEmpty) {
       _showError("Price is required");
+      return;
+    }
+    final price = double.tryParse(priceController.text.trim());
+    if (price == null || price <= 0) {
+      _showError("Please enter a valid price greater than 0");
+      return;
+    }
+    if (price > 99999) {
+      _showError("Price cannot exceed ₹99,999");
+      return;
+    }
+    final stock = int.tryParse(stockController.text.trim()) ?? 0;
+    if (stock < 0) {
+      _showError("Stock cannot be negative");
       return;
     }
 
@@ -139,21 +158,34 @@ class _AddItemScreenState extends State<AddItemScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildField("Item Name", nameController, Icons.shopping_bag_outlined),
+            _buildField("Item Name", nameController, Icons.shopping_bag_outlined,
+                formatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z0-9\s\-&]')),
+                  LengthLimitingTextInputFormatter(60),
+                ]),
             const SizedBox(height: 14),
             _buildField("Description", descriptionController, Icons.notes,
-                maxLines: 3),
+                maxLines: 3,
+                formatters: [LengthLimitingTextInputFormatter(300)]),
             const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
-                  child: _buildField("Price (\$)", priceController,
-                      Icons.attach_money, isNumber: true),
+                  child: _buildField("Price (₹)", priceController,
+                      Icons.attach_money, isNumber: true,
+                      formatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                        LengthLimitingTextInputFormatter(8),
+                      ]),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _buildField("Stock", stockController,
-                      Icons.inventory_2_outlined, isNumber: true),
+                      Icons.inventory_2_outlined, isNumber: true,
+                      formatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(5),
+                      ]),
                 ),
               ],
             ),
@@ -222,6 +254,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
     IconData icon, {
     int maxLines = 1,
     bool isNumber = false,
+    List<TextInputFormatter>? formatters,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,6 +269,7 @@ class _AddItemScreenState extends State<AddItemScreen> {
           controller: controller,
           maxLines: maxLines,
           keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+          inputFormatters: formatters,
           style: GoogleFonts.manrope(fontSize: 14),
           decoration: AppTheme.inputDecoration(hint: label, icon: icon),
         ),

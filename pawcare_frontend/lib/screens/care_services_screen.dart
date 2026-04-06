@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import '../utils/theme.dart';
 import '../services/care_service.dart';
 import '../services/pet_service.dart';
@@ -19,8 +22,10 @@ class _CareServicesScreenState extends State<CareServicesScreen>
 
   List<Map<String, dynamic>> pets = [];
   List<Map<String, dynamic>> services = [];
+  List<Map<String, dynamic>> vaccinationRecords = [];
   bool isLoading = true;
   bool isBooking = false;
+  bool isUploadingRecord = false;
 
   // Form fields
   int? selectedPetId;
@@ -105,6 +110,7 @@ class _CareServicesScreenState extends State<CareServicesScreen>
         selectedPetId = pets.first['pet_id'];
       }
       await _loadServices();
+      await _loadVaccinationRecords();
     } catch (_) {}
     setState(() => isLoading = false);
   }
@@ -124,6 +130,217 @@ class _CareServicesScreenState extends State<CareServicesScreen>
       }
       if (mounted) setState(() {});
     } catch (_) {}
+  }
+
+  Future<void> _loadVaccinationRecords() async {
+    if (selectedPetId == null) return;
+    try {
+      vaccinationRecords = await CareService.getVaccinationRecords(selectedPetId!);
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  void _showUploadVaccinationDialog() {
+    String? imageBase64;
+    String? imageFileName;
+    Uint8List? imagePreviewBytes;
+    bool isUploading = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (dialogBuildCtx, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              title: Row(
+                children: [
+                  const Icon(Icons.upload_file_rounded, color: Color(0xFF1565C0), size: 24),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text("Upload Previous Vaccination",
+                        style: GoogleFonts.manrope(fontSize: 15, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: MediaQuery.of(dialogBuildCtx).size.width * 0.8,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Upload an image of the vaccination certificate done outside the daycare.',
+                        style: GoogleFonts.manrope(fontSize: 12, color: AppTheme.textSecondary),
+                      ),
+                      const SizedBox(height: 16),
+                      if (isUploading)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 40),
+                          child: Column(
+                            children: [
+                              const CircularProgressIndicator(color: Color(0xFF1565C0)),
+                              const SizedBox(height: 16),
+                              Text('Uploading record...',
+                                style: GoogleFonts.manrope(fontSize: 13, color: AppTheme.textSecondary)),
+                            ],
+                          ),
+                        )
+                      else if (imagePreviewBytes != null)
+                        Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: Image.memory(imagePreviewBytes!, height: 180, width: double.infinity, fit: BoxFit.cover),
+                            ),
+                            Positioned(
+                              top: 6, right: 6,
+                              child: GestureDetector(
+                                onTap: () => setDialogState(() {
+                                  imageBase64 = null;
+                                  imageFileName = null;
+                                  imagePreviewBytes = null;
+                                }),
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+                                  child: const Icon(Icons.close, color: Colors.white, size: 16),
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        GestureDetector(
+                          onTap: () async {
+                            final picker = ImagePicker();
+                            final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 80);
+                            if (picked != null) {
+                              final bytes = await picked.readAsBytes();
+                              setDialogState(() {
+                                imagePreviewBytes = bytes;
+                                imageBase64 = base64Encode(bytes);
+                                imageFileName = picked.name;
+                              });
+                            }
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(vertical: 36),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE3F2FD),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: const Color(0xFF1565C0).withValues(alpha: 0.3)),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.add_photo_alternate_rounded, color: Color(0xFF1565C0), size: 40),
+                                const SizedBox(height: 10),
+                                Text('Tap to select image', style: GoogleFonts.manrope(fontSize: 13, color: const Color(0xFF1565C0), fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 4),
+                                Text('JPG, PNG supported', style: GoogleFonts.manrope(fontSize: 11, color: AppTheme.textLight)),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: isUploading ? [] : [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogCtx),
+                  child: Text('Cancel', style: GoogleFonts.manrope(color: AppTheme.textSecondary, fontWeight: FontWeight.w600)),
+                ),
+                ElevatedButton(
+                  onPressed: imagePreviewBytes == null ? null : () async {
+                    // Show progress INSIDE dialog
+                    setDialogState(() => isUploading = true);
+                    try {
+                      await CareService.uploadVaccinationRecord({
+                        'pet_id': selectedPetId,
+                        'user_id': widget.user['user_id'],
+                        'vaccine_name': 'Previous Vaccination (External)',
+                        'vaccination_date': '',
+                        'vet_name': '',
+                        'notes': 'Uploaded from outside daycare',
+                        'image_data': imageBase64 ?? '',
+                        'image_filename': imageFileName ?? '',
+                      });
+                      // Close dialog AFTER upload succeeds
+                      if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                      // Show success & refresh using PARENT widget context
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Vaccination record uploaded!', style: GoogleFonts.manrope()),
+                            backgroundColor: AppTheme.success,
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        );
+                        _loadVaccinationRecords();
+                      }
+                    } catch (e) {
+                      // On error, stay in dialog and show error
+                      setDialogState(() => isUploading = false);
+                      if (mounted) {
+                        _showError('Failed to upload: $e');
+                      }
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1565C0),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    disabledBackgroundColor: Colors.grey.shade300,
+                  ),
+                  child: Text('Upload', style: GoogleFonts.manrope(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showRecordImage(int recordId) async {
+    try {
+      final data = await CareService.getVaccinationRecordImage(recordId);
+      final base64Str = data['image_data'] as String;
+      final bytes = base64Decode(base64Str);
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (ctx) => Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                  child: Image.memory(bytes, fit: BoxFit.contain),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text('Close', style: GoogleFonts.manrope(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      _showError('Failed to load image');
+    }
   }
 
   Future<void> _bookService() async {
@@ -172,6 +389,7 @@ class _CareServicesScreenState extends State<CareServicesScreen>
   }
 
   void _showError(String msg) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(msg, style: GoogleFonts.manrope()),
       backgroundColor: AppTheme.error,
@@ -257,12 +475,12 @@ class _CareServicesScreenState extends State<CareServicesScreen>
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [color, color.withOpacity(0.75)],
+                colors: [color, color.withValues(alpha: 0.75)],
               ),
               borderRadius: BorderRadius.circular(18),
               boxShadow: [
                 BoxShadow(
-                  color: color.withOpacity(0.3),
+                  color: color.withValues(alpha: 0.3),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -273,7 +491,7 @@ class _CareServicesScreenState extends State<CareServicesScreen>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Icon(icon, color: Colors.white, size: 28),
@@ -296,7 +514,7 @@ class _CareServicesScreenState extends State<CareServicesScreen>
                         _categoryDescription(category),
                         style: GoogleFonts.manrope(
                           fontSize: 12,
-                          color: Colors.white.withOpacity(0.85),
+                          color: Colors.white.withValues(alpha: 0.85),
                         ),
                       ),
                     ],
@@ -380,7 +598,7 @@ class _CareServicesScreenState extends State<CareServicesScreen>
                   ),
                   const Spacer(),
                   Icon(Icons.edit_calendar_rounded,
-                      size: 18, color: color.withOpacity(0.7)),
+                      size: 18, color: color.withValues(alpha: 0.7)),
                 ],
               ),
             ),
@@ -413,7 +631,7 @@ class _CareServicesScreenState extends State<CareServicesScreen>
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: color.withOpacity(0.3),
+                              color: color.withValues(alpha: 0.3),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             )
@@ -473,7 +691,154 @@ class _CareServicesScreenState extends State<CareServicesScreen>
             ),
           ),
 
-          const SizedBox(height: 32),
+          // VACCINATION HISTORY SECTION (only on Vaccination tab)
+          if (category == 'Vaccination') ...[
+            const SizedBox(height: 32),
+            Row(
+              children: [
+                const Icon(Icons.history_rounded, size: 20, color: Color(0xFF1565C0)),
+                const SizedBox(width: 8),
+                Text("Vaccination History",
+                    style: GoogleFonts.manrope(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textPrimary)),
+                const Spacer(),
+                if (selectedPetId != null)
+                  GestureDetector(
+                    onTap: isUploadingRecord ? null : _showUploadVaccinationDialog,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF1565C0), Color(0xFF42A5F5)],
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF1565C0).withValues(alpha: 0.3),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.add_rounded, color: Colors.white, size: 16),
+                          const SizedBox(width: 4),
+                          Text('Upload',
+                              style: GoogleFonts.manrope(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text('Upload previous vaccination certificates for staff reference',
+                style: GoogleFonts.manrope(fontSize: 11, color: AppTheme.textSecondary)),
+            const SizedBox(height: 12),
+
+            if (isUploadingRecord)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: CircularProgressIndicator(color: Color(0xFF1565C0)),
+                ),
+              )
+            else if (vaccinationRecords.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 30),
+                child: Column(
+                  children: [
+                    Icon(Icons.vaccines_outlined, size: 40, color: Colors.grey.shade400),
+                    const SizedBox(height: 8),
+                    Text('No vaccination records uploaded',
+                        style: GoogleFonts.manrope(fontSize: 13, color: AppTheme.textSecondary)),
+                    const SizedBox(height: 4),
+                    Text('Tap Upload to add your pet\'s vaccination history',
+                        style: GoogleFonts.manrope(fontSize: 11, color: AppTheme.textLight)),
+                  ],
+                ),
+              )
+            else
+              ...vaccinationRecords.map((rec) => Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFF1565C0).withValues(alpha: 0.15)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE3F2FD),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        rec['has_image'] == true ? Icons.image_rounded : Icons.vaccines_rounded,
+                        color: const Color(0xFF1565C0),
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(rec['vaccine_name'],
+                              style: GoogleFonts.manrope(
+                                  fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                          if (rec['vaccination_date'].toString().isNotEmpty)
+                            Text('Date: ${rec['vaccination_date']}',
+                                style: GoogleFonts.manrope(fontSize: 11, color: AppTheme.textSecondary)),
+                          if (rec['vet_name'].toString().isNotEmpty)
+                            Text('Vet: ${rec['vet_name']}',
+                                style: GoogleFonts.manrope(fontSize: 11, color: AppTheme.textSecondary)),
+                          if (rec['notes'].toString().isNotEmpty)
+                            Text(rec['notes'],
+                                style: GoogleFonts.manrope(fontSize: 11, color: AppTheme.textLight, fontStyle: FontStyle.italic),
+                                maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
+                    if (rec['has_image'] == true)
+                      IconButton(
+                        icon: const Icon(Icons.visibility_rounded, color: Color(0xFF1565C0), size: 20),
+                        tooltip: 'View Certificate',
+                        onPressed: () => _showRecordImage(rec['record_id']),
+                      ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.error, size: 20),
+                      tooltip: 'Delete Record',
+                      onPressed: () async {
+                        try {
+                          await CareService.deleteVaccinationRecord(rec['record_id']);
+                          _loadVaccinationRecords();
+                        } catch (_) {
+                          _showError('Failed to delete record');
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              )),
+          ],
 
           // Existing bookings section
           Row(
@@ -555,7 +920,7 @@ class _CareServicesScreenState extends State<CareServicesScreen>
             height: 48,
             decoration: BoxDecoration(
               color: isCancelled
-                  ? AppTheme.error.withOpacity(0.1)
+                  ? AppTheme.error.withValues(alpha: 0.1)
                   : tint,
               borderRadius: BorderRadius.circular(12),
             ),
@@ -610,7 +975,7 @@ class _CareServicesScreenState extends State<CareServicesScreen>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.1),
+                    color: statusColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(

@@ -17,6 +17,8 @@ class _BookingScreenState extends State<BookingScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   List<Map<String, dynamic>> bookings = [];
+  List<Map<String, dynamic>> activeBookings = [];
+  List<Map<String, dynamic>> historyBookings = [];
   List<Map<String, dynamic>> pets = [];
   bool isLoading = true;
 
@@ -41,7 +43,7 @@ class _BookingScreenState extends State<BookingScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _loadData();
   }
 
@@ -53,6 +55,12 @@ class _BookingScreenState extends State<BookingScreen>
       } else {
         bookings = await BookingService.getBookings(widget.user['user_id']);
       }
+      activeBookings = bookings
+          .where((b) => b['status'] == 'Booked')
+          .toList();
+      historyBookings = bookings
+          .where((b) => b['status'] == 'Completed' || b['status'] == 'Cancelled')
+          .toList();
       pets = await PetService.getPets(widget.user['user_id']);
       if (pets.isNotEmpty && selectedPetId == null) {
         selectedPetId = pets.first['pet_id'];
@@ -147,6 +155,7 @@ class _BookingScreenState extends State<BookingScreen>
           tabs: [
             const Tab(text: "Book Now"),
             Tab(text: isAdmin ? "All Bookings" : "My Bookings"),
+            const Tab(text: "History"),
           ],
         ),
       ),
@@ -155,7 +164,11 @@ class _BookingScreenState extends State<BookingScreen>
               child: CircularProgressIndicator(color: AppTheme.primary))
           : TabBarView(
               controller: _tabController,
-              children: [_buildBookForm(), _buildBookingsList()],
+              children: [
+                _buildBookForm(),
+                _buildBookingsList(),
+                _buildHistoryList(),
+              ],
             ),
     );
   }
@@ -326,7 +339,8 @@ class _BookingScreenState extends State<BookingScreen>
   }
 
   Widget _buildBookingsList() {
-    if (bookings.isEmpty) {
+    final displayBookings = isAdmin ? bookings : activeBookings;
+    if (displayBookings.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -334,7 +348,7 @@ class _BookingScreenState extends State<BookingScreen>
             const Icon(Icons.calendar_today,
                 size: 56, color: AppTheme.textLight),
             const SizedBox(height: 12),
-            Text("No bookings yet", style: AppTheme.heading3),
+            Text("No active bookings", style: AppTheme.heading3),
             const SizedBox(height: 6),
             Text(
                 isAdmin
@@ -351,9 +365,9 @@ class _BookingScreenState extends State<BookingScreen>
       color: AppTheme.primary,
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
-        itemCount: bookings.length,
+        itemCount: displayBookings.length,
         itemBuilder: (context, i) {
-          final b = bookings[i];
+          final b = displayBookings[i];
           final isCancelled = b['status'] == 'Cancelled';
           final isCompleted = b['status'] == 'Completed';
 
@@ -374,7 +388,7 @@ class _BookingScreenState extends State<BookingScreen>
                       height: 48,
                       decoration: BoxDecoration(
                         color: isCancelled
-                            ? AppTheme.error.withOpacity(0.1)
+                            ? AppTheme.error.withValues(alpha: 0.1)
                             : AppTheme.blueTint,
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -465,6 +479,119 @@ class _BookingScreenState extends State<BookingScreen>
                       ],
                     ),
                   ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHistoryList() {
+    if (historyBookings.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.history_rounded,
+                size: 56, color: AppTheme.textLight),
+            const SizedBox(height: 12),
+            Text("No booking history", style: AppTheme.heading3),
+            const SizedBox(height: 6),
+            Text("Completed and cancelled bookings will appear here",
+                style: AppTheme.bodyText),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      color: AppTheme.primary,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: historyBookings.length,
+        itemBuilder: (context, i) {
+          final b = historyBookings[i];
+          final isCancelled = b['status'] == 'Cancelled';
+          final isCompleted = b['status'] == 'Completed';
+
+          Color statusColor = AppTheme.success;
+          if (isCancelled) statusColor = AppTheme.error;
+
+          IconData statusIcon = isCompleted
+              ? Icons.check_circle_rounded
+              : Icons.cancel_rounded;
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: statusColor.withValues(alpha: 0.2),
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(statusIcon, color: statusColor, size: 24),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        b['pet_name'] ?? 'Pet',
+                        style: GoogleFonts.manrope(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        "${b['booking_date']} · ${b['duration']}",
+                        style: AppTheme.caption,
+                      ),
+                      Text(
+                        "${b['service_type']}",
+                        style: AppTheme.caption,
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    b['status'],
+                    style: GoogleFonts.manrope(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: statusColor,
+                    ),
+                  ),
+                ),
               ],
             ),
           );

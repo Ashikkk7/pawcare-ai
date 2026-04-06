@@ -141,7 +141,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.1),
+                      color: statusColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(Icons.receipt_rounded,
@@ -167,7 +167,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: statusColor.withOpacity(0.1),
+                                color: statusColor.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -193,7 +193,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        "\$${(order['total_amount'] ?? 0).toStringAsFixed(2)}",
+                        "\u20B9${(order['total_amount'] ?? 0).toStringAsFixed(2)}",
                         style: GoogleFonts.manrope(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -267,7 +267,7 @@ class _OrderManagementScreenState extends State<OrderManagementScreen> {
                           ),
                           const SizedBox(width: 12),
                           Text(
-                            "\$${((i['price'] ?? 0) * (i['quantity'] ?? 1)).toStringAsFixed(2)}",
+                            "\u20B9${((i['price'] ?? 0) * (i['quantity'] ?? 1)).toStringAsFixed(2)}",
                             style: GoogleFonts.manrope(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,

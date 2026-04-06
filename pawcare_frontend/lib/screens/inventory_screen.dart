@@ -379,7 +379,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      "\$${(item['price'] ?? 0).toStringAsFixed(2)} · ${item['category'] ?? 'General'}",
+                      "\u20B9${(item['price'] ?? 0).toStringAsFixed(2)} · ${item['category'] ?? 'General'}",
                       style: AppTheme.caption,
                     ),
                   ],
@@ -390,7 +390,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: stockColor.withOpacity(0.1),
+                  color: stockColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Column(
@@ -491,7 +491,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   Widget _iconAction(IconData icon, Color color, VoidCallback onTap) {
     return Material(
-      color: color.withOpacity(0.1),
+      color: color.withValues(alpha: 0.1),
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: onTap,

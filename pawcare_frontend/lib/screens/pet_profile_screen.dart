@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../utils/theme.dart';
 import '../services/pet_service.dart';
@@ -42,87 +43,179 @@ class _PetProfileScreenState extends State<PetProfileScreen> {
     final ageC = TextEditingController(text: pet?['age']?.toString() ?? '');
     final breedC = TextEditingController(text: pet?['breed'] ?? '');
     final sizeC = TextEditingController(text: pet?['size'] ?? '');
-    final behaviorC = TextEditingController(text: pet?['behavior'] ?? '');
+    
+    final List<String> behaviorOptions = [
+      'Friendly', 'Playful', 'Calm', 'Energetic', 'Gentle', 
+      'Shy', 'Anxious', 'Aggressive', 'Reactive', 'Independent', 
+      'Stubborn', 'Affectionate', 'Protective'
+    ];
+    
+    String currentBehavior = pet?['behavior']?.toString() ?? '';
+    if (currentBehavior.isNotEmpty && !behaviorOptions.contains(currentBehavior)) {
+      behaviorOptions.insert(0, currentBehavior);
+    }
+    String selectedBehavior = currentBehavior.isNotEmpty ? currentBehavior : behaviorOptions.first;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        padding: EdgeInsets.fromLTRB(
-            24, 24, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppTheme.textLight,
-                    borderRadius: BorderRadius.circular(2),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          padding: EdgeInsets.fromLTRB(
+              24, 24, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.textLight,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Text(pet == null ? "Add New Pet" : "Edit Pet",
-                  style: AppTheme.heading2),
-              const SizedBox(height: 20),
-              _field("Pet Name", nameC, Icons.pets),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(child: _field("Age", ageC, Icons.cake, isNum: true)),
-                  const SizedBox(width: 12),
-                  Expanded(child: _field("Size", sizeC, Icons.straighten)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _field("Breed", breedC, Icons.category),
-              const SizedBox(height: 12),
-              _field("Behavior", behaviorC, Icons.psychology, maxLines: 2),
-              const SizedBox(height: 24),
-              SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final data = {
-                      'name': nameC.text.trim(),
-                      'age': int.tryParse(ageC.text.trim()) ?? 0,
-                      'breed': breedC.text.trim(),
-                      'size': sizeC.text.trim(),
-                      'behavior': behaviorC.text.trim(),
-                      'user_id': pet?['user_id'] ?? widget.user['user_id'],
-                    };
-                    try {
-                      if (pet == null) {
-                        await PetService.addPet(data);
-                      } else {
-                        await PetService.updatePet(pet['pet_id'], data);
-                      }
-                      Navigator.pop(ctx);
-                      _loadPets();
-                    } catch (e) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text("Failed: $e"),
-                          backgroundColor: AppTheme.error,
-                        ),
-                      );
-                    }
-                  },
-                  style: AppTheme.primaryButton,
-                  child: Text(pet == null ? "Add Pet" : "Update Pet",
-                      style: AppTheme.buttonText),
+                const SizedBox(height: 16),
+                Text(pet == null ? "Add New Pet" : "Edit Pet",
+                    style: AppTheme.heading2),
+                const SizedBox(height: 20),
+                _field("Pet Name", nameC, Icons.pets,
+                    formatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+                      LengthLimitingTextInputFormatter(30),
+                    ]),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _field("Age (yrs)", ageC, Icons.cake,
+                        isNum: true,
+                        formatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(2),
+                        ])),
+                    const SizedBox(width: 12),
+                    Expanded(child: _field("Size", sizeC, Icons.straighten,
+                        formatters: [
+                          FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s]')),
+                          LengthLimitingTextInputFormatter(20),
+                        ])),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                _field("Breed", breedC, Icons.category,
+                    formatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z\s\-]')),
+                      LengthLimitingTextInputFormatter(40),
+                    ]),
+                const SizedBox(height: 12),
+                
+                // Behavior Dropdown
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.textLight.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.psychology, color: AppTheme.textSecondary, size: 20),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: selectedBehavior,
+                            isExpanded: true,
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded, color: AppTheme.textSecondary),
+                            style: GoogleFonts.manrope(
+                              fontSize: 14,
+                              color: AppTheme.textPrimary,
+                            ),
+                            items: behaviorOptions.map((b) {
+                              return DropdownMenuItem<String>(
+                                value: b,
+                                child: Text(b),
+                              );
+                            }).toList(),
+                            onChanged: (val) {
+                              if (val != null) {
+                                setModalState(() {
+                                  selectedBehavior = val;
+                                });
+                              }
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                
+                const SizedBox(height: 24),
+                SizedBox(
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      if (nameC.text.trim().isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text("Pet name is required", style: GoogleFonts.manrope()),
+                            backgroundColor: AppTheme.error,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                        return;
+                      }
+                      if (!RegExp(r'^[a-zA-Z\s]+$').hasMatch(nameC.text.trim())) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text("Pet name can only contain letters", style: GoogleFonts.manrope()),
+                            backgroundColor: AppTheme.error,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                        return;
+                      }
+                      final data = {
+                        'name': nameC.text.trim(),
+                        'age': int.tryParse(ageC.text.trim()) ?? 0,
+                        'breed': breedC.text.trim(),
+                        'size': sizeC.text.trim(),
+                        'behavior': selectedBehavior,
+                        'user_id': pet?['user_id'] ?? widget.user['user_id'],
+                      };
+                      try {
+                        if (pet == null) {
+                          await PetService.addPet(data);
+                        } else {
+                          await PetService.updatePet(pet['pet_id'], data);
+                        }
+                        Navigator.pop(ctx);
+                        _loadPets();
+                      } catch (e) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text("Failed: $e"),
+                            backgroundColor: AppTheme.error,
+                          ),
+                        );
+                      }
+                    },
+                    style: AppTheme.primaryButton,
+                    child: Text(pet == null ? "Add Pet" : "Update Pet",
+                        style: AppTheme.buttonText),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -130,11 +223,13 @@ class _PetProfileScreenState extends State<PetProfileScreen> {
   }
 
   Widget _field(String label, TextEditingController c, IconData icon,
-      {bool isNum = false, int maxLines = 1}) {
+      {bool isNum = false, int maxLines = 1, List<TextInputFormatter>? formatters}) {
     return TextField(
       controller: c,
       maxLines: maxLines,
       keyboardType: isNum ? TextInputType.number : TextInputType.text,
+      textCapitalization: isNum ? TextCapitalization.none : TextCapitalization.words,
+      inputFormatters: formatters,
       style: GoogleFonts.manrope(fontSize: 14),
       decoration: AppTheme.inputDecoration(hint: label, icon: icon),
     );

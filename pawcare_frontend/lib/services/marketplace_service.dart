@@ -17,16 +17,16 @@ class MarketplaceService {
     final uri = Uri.parse('${AppConstants.baseUrl}/view_items')
         .replace(queryParameters: queryParams);
 
-    print('DEBUG: Fetching items from $uri');
+
     final response = await http.get(uri);
-    print('DEBUG: getItems response: ${response.statusCode}');
+
 
     if (response.statusCode == 200) {
       final List<dynamic> data = jsonDecode(response.body);
-      print('DEBUG: getItems returned ${data.length} items');
+
       return List<Map<String, dynamic>>.from(data);
     } else {
-      print('DEBUG: getItems failed with body: ${response.body}');
+
       throw Exception('Failed to load items');
     }
   }
@@ -89,14 +89,14 @@ class MarketplaceService {
   /// Get cart for a user
   static Future<Map<String, dynamic>> getCart(int userId) async {
     final url = Uri.parse('${AppConstants.baseUrl}/view_cart/$userId');
-    print('DEBUG: Fetching cart from $url');
+
     final response = await http.get(url);
-    print('DEBUG: getCart response: ${response.statusCode}');
+
 
     if (response.statusCode == 200) {
       return jsonDecode(response.body);
     } else {
-      print('DEBUG: getCart failed with body: ${response.body}');
+
       throw Exception('Failed to load cart');
     }
   }
@@ -179,4 +179,17 @@ class MarketplaceService {
       throw Exception('Failed to load orders');
     }
   }
+
+  /// Get user's own order history
+  static Future<List<Map<String, dynamic>>> getMyOrders(int userId) async {
+    final url = Uri.parse('${AppConstants.baseUrl}/my_orders/$userId');
+    final response = await http.get(url);
+
+    if (response.statusCode == 200) {
+      return List<Map<String, dynamic>>.from(jsonDecode(response.body));
+    } else {
+      throw Exception('Failed to load order history');
+    }
+  }
 }
+

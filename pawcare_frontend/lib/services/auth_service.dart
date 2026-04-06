@@ -32,19 +32,24 @@ class AuthService {
   /// Sends name, email & password to backend
   /// Used for signup
   static Future<void> register(
-      String name, String email, String password) async {
+      String name, String email, String password, {String? phone}) async {
     final url = Uri.parse('${AppConstants.baseUrl}/add_user');
+
+    final body = {
+      'name': name,
+      'email': email,
+      'password': password,
+    };
+    if (phone != null && phone.isNotEmpty) {
+      body['phone'] = phone;
+    }
 
     final response = await http.post(
       url,
       headers: {
         'Content-Type': 'application/json',
       },
-      body: jsonEncode({
-        'name': name,
-        'email': email,
-        'password': password,
-      }),
+      body: jsonEncode(body),
     );
 
     // Backend returns 200 on success
